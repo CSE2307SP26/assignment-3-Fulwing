@@ -1,8 +1,4 @@
 #!/bin/bash
-# Grading script for Assignment 3
-# Usage: ./grading.sh expected_output.txt output.txt < student_keys.txt
-#   $1 = path to expected output from students' Java code
-#   $2 = name of file where student's Java program writes its output
 
 EXPECTED_FILE="$1"
 OUTPUT_FILENAME="$2"
@@ -10,22 +6,12 @@ DEADLINE="2026-02-12 10:00:00 -0600"
 REPO_BASE="https://github.com/CSE2307SP26"
 WORK_DIR="grading_work"
 
-if [ $# -ne 2 ]; then
-    echo "Usage: $0 expected_output.txt output.txt < student_keys.txt" >&2
-    exit 1
-fi
-
-if [ ! -f "$EXPECTED_FILE" ]; then
-    echo "Expected output file not found: $EXPECTED_FILE" >&2
-    exit 1
-fi
-
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-if [ -d "$(dirname "$EXPECTED_FILE")" ]; then
-    EXPECTED_ABS="$(cd "$(dirname "$EXPECTED_FILE")" && pwd)/$(basename "$EXPECTED_FILE")"
-else
-    EXPECTED_ABS="$SCRIPT_DIR/$EXPECTED_FILE"
-fi
+EXPECTED_ABS="$EXPECTED_FILE"
+case "$EXPECTED_FILE" in
+    /*) ;;
+    *) EXPECTED_ABS="$SCRIPT_DIR/$EXPECTED_FILE" ;;
+esac
 
 mkdir -p "$WORK_DIR"
 cd "$SCRIPT_DIR/$WORK_DIR" || exit 1
@@ -42,14 +28,14 @@ while IFS= read -r key || [ -n "$key" ]; do
         cd "$repo_dir" || { cd ..; echo "$key $grade"; continue; }
 
         if git checkout -q cipher 2>/dev/null; then
-            # Get latest commit on cipher before deadline (use date string, not UNIX time)
-            commit_before=$(git rev-list -n 1 --before="$DEADLINE" cipher 2>/dev/null)
+            # Get latest commit on cipher before deadline
+            commit_before=$(git log -1 --before="$DEADLINE" --format="%H" cipher 2>/dev/null)
             if [ -n "$commit_before" ]; then
                 git checkout -q "$commit_before" 2>/dev/null
                 if [ -f "Cipher.java" ]; then
                     if javac Cipher.java 2>/dev/null; then
-                        java Cipher >/dev/null 2>&1
-                        if [ -f "$OUTPUT_FILENAME" ]; then
+                        # Capture the student's program output into the requested file name.
+                        if java Cipher >"$OUTPUT_FILENAME" 2>/dev/null; then
                             if diff -q "$OUTPUT_FILENAME" "$EXPECTED_ABS" >/dev/null 2>&1; then
                                 grade=1
                             fi
